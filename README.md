@@ -6,6 +6,8 @@ We maintain this integration ourselves and ship it through HACS. Connect an [Ola
 
 Your areas become alarm control panels you can arm and disarm. Zones, power and I/O become binary sensors. PGMs, utility keys, LINK outputs, MAX outputs and Olarm ONE IOs become buttons. Everything arrives over MQTT as it happens, so there is no polling interval. Sign-in is OAuth2.
 
+The integration works through the Olarm cloud, so Home Assistant needs an internet connection. There is no local or offline control.
+
 Panels: Paradox, DSC, IDS, Texecom, Honeywell Galaxy and Orisec — [full model list below](#supported-alarm-panels).
 
 ## Supported devices
@@ -15,7 +17,7 @@ Panels: Paradox, DSC, IDS, Texecom, Honeywell Galaxy and Orisec — [full model 
 - Olarm PRO
 - Olarm PRO 4G
 - Olarm MAX
-- Olarm HUB - coming Q2 2026
+- Olarm ONE, including Olarm CONNECT and Olarm ENTRY nodes linked to it
 
 ## Supported alarm panels
 
@@ -95,6 +97,8 @@ Extra state attributes:
 | Fence Zone Voltage Bad | Fence zone voltage is out of range |
 | Fence Gate Alarm Or Open | Fence gate is in alarm or open |
 
+Fence sensors are currently created for Nemtek energizers only.
+
 Zones are given a device class from the zone type configured on your panel — door, window or motion — so they get the right icon and behaviour in the UI. Zones of other types have no device class.
 
 ### Buttons
@@ -114,6 +118,8 @@ Zones are given a device class from the zone type configured on your panel — d
 | MAX Output Open / Close / Pulse | Drive a MAX output |
 | HUB IO Latch On / Latch Off / Toggle / Pulse | Drive an Olarm ONE HUB IO set up as an output |
 | IO Latch On / Latch Off / Toggle / Pulse *(node)* | Drive an output on an Olarm CONNECT or Olarm ENTRY linked to an Olarm ONE |
+
+The three User Panic buttons are created for every device. Each sends its own signal — panic, fire or medical — to your armed response company if the device is linked to one, and a push notification to the other users of the device. The result of a press is shown as a Home Assistant notification. A press raises a real panic, so take care when testing or automating these buttons.
 
 Olarm ONE IO buttons are created only for IOs set up as outputs that do not drive an area indicator or siren. A node must be connected and on external power to be controlled. Olarm ONE IOs set up as inputs become binary sensors instead.
 
@@ -136,6 +142,7 @@ Find yours under **Settings → Devices & Services → Olarm → entities**, or 
 - An active Olarm account
 - A compatible Olarm device connected to a supported alarm panel
 - An active subscription for the device
+- An internet connection for Home Assistant
 - **API Access enabled** in the Olarm app
   - This needs to be enabled on the **primary user** if a secondary user is used for the integration.
 
@@ -170,9 +177,9 @@ Each config entry covers one Olarm device. To add another, repeat the steps and 
 
 ## How data updates
 
-The integration fetches device state once when it loads, then subscribes to the Olarm MQTT brokers. There is no polling interval — updates are pushed as the panel reports them.
+The integration fetches device state once when it loads, then subscribes to the Olarm MQTT brokers. These are cloud brokers run by Olarm, not a local MQTT broker. There is no polling interval — updates are pushed as the panel reports them.
 
-When you send a command, the entity moves to a pending state straight away for UI feedback and settles once the panel confirms over MQTT.
+When you send a command to an area, the entity moves to a pending state straight away for UI feedback and settles once the panel confirms over MQTT. If no confirmation arrives within 10 seconds, it returns to the last reported state.
 
 ## Automation examples
 
@@ -290,6 +297,7 @@ automation:
 
 ## Known limitations
 
+- No local or offline control — state and commands go through the Olarm cloud, so nothing updates and commands fail while Home Assistant has no internet connection
 - Maximum of 5 Olarm devices per integration instance
 - Only one Olarm user account per Home Assistant instance
 - No custom actions (services) are provided — use the standard `alarm_control_panel` and `button` actions shown above
@@ -305,6 +313,8 @@ automation:
 
 **An area does not offer arm night or arm home.** The integration only exposes the arming modes your panel reports. Confirm the mode exists on the panel and in the Olarm app.
 
+**Nothing works when the internet is down.** This is expected. Commands are sent through the Olarm cloud and sign-in is refreshed online, so a command without internet fails, sometimes with an authentication error. Control returns when the connection does.
+
 **No PGM, utility key or LINK entities.** These are only created when the device reports them. Confirm they are configured on the panel and visible in the Olarm app.
 
 **Commands do nothing.** A command is sent to the Olarm cloud and applied by the panel. If the panel rejects it — for example arming an area that is not ready — the entity returns to its previous state. Check the Olarm app event log.
@@ -317,11 +327,6 @@ logger:
   logs:
     custom_components.olarm: debug
 ```
-
-## Roadmap
-
-- Add an OAuth2 reauthentication flow to the config flow (see `quality_scale.yaml`)
-- Once reauth exists, trigger it when the refresh token becomes invalid mid-session (currently the MQTT wrapper only logs the failure and keeps retrying)
 
 ## Roadmap
 
