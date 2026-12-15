@@ -33,6 +33,7 @@ class OlarmDeviceData:
     device_fence: dict[str, Any] = field(default_factory=dict)
     device_links: dict[str, Any] = field(default_factory=dict)
     device_io: dict[str, Any] = field(default_factory=dict)
+    device_nodes: dict[str, Any] = field(default_factory=dict)
     device_profile: dict[str, Any] = field(default_factory=dict)
     device_profile_links: dict[str, Any] = field(default_factory=dict)
     device_profile_io: dict[str, Any] = field(default_factory=dict)
@@ -122,6 +123,7 @@ class OlarmDataUpdateCoordinator(DataUpdateCoordinator[OlarmDeviceData]):
                 device_fence=device.get("deviceFence", {}),
                 device_links=device.get("deviceLinks", {}),
                 device_io=device.get("deviceIO", {}),
+                device_nodes=device.get("deviceNodes", {}),
                 device_profile=device.get("deviceProfile", {}),
                 device_profile_links=device.get("deviceProfileLinks", {}),
                 device_profile_io=device.get("deviceProfileIO", {}),
@@ -158,6 +160,9 @@ class OlarmDataUpdateCoordinator(DataUpdateCoordinator[OlarmDeviceData]):
             updated = True
         if "deviceIO" in payload:
             self.data.device_io = payload["deviceIO"]
+            updated = True
+        if "deviceNodes" in payload:
+            self.data.device_nodes = payload["deviceNodes"]
             updated = True
 
         if "deviceEvents" in payload:
