@@ -691,12 +691,21 @@ def load_hub_io_buttons(
         # an output linked to an area indicator or siren cannot be controlled
         if io.get("direction") == "CONTROL" and not io.get("linked"):
             io_label = io.get("label", "")
-            for key in (
-                "hub_io_latch_on",
-                "hub_io_latch_off",
-                "hub_io_toggle",
-                "hub_io_pulse",
-            ):
+            output_mode = io.get("outputMode")
+
+            # Only the buttons for the output's mode, all of them if not reported
+            if output_mode == "pulse":
+                keys: tuple[str, ...] = ("hub_io_pulse",)
+            elif output_mode == "latch":
+                keys = ("hub_io_latch_on", "hub_io_latch_off", "hub_io_toggle")
+            else:
+                keys = (
+                    "hub_io_latch_on",
+                    "hub_io_latch_off",
+                    "hub_io_toggle",
+                    "hub_io_pulse",
+                )
+            for key in keys:
                 buttons.append(
                     OlarmButton(
                         coordinator,
@@ -728,12 +737,21 @@ def load_node_io_buttons(
             # an area indicator or siren cannot be controlled
             if io.get("direction") == "CONTROL" and not io.get("linked"):
                 io_label = io.get("label", "")
-                for key in (
-                    "node_io_latch_on",
-                    "node_io_latch_off",
-                    "node_io_toggle",
-                    "node_io_pulse",
-                ):
+                output_mode = io.get("outputMode")
+
+                # Only the buttons for the output's mode, all of them if not reported
+                if output_mode == "pulse":
+                    keys: tuple[str, ...] = ("node_io_pulse",)
+                elif output_mode == "latch":
+                    keys = ("node_io_latch_on", "node_io_latch_off", "node_io_toggle")
+                else:
+                    keys = (
+                        "node_io_latch_on",
+                        "node_io_latch_off",
+                        "node_io_toggle",
+                        "node_io_pulse",
+                    )
+                for key in keys:
                     buttons.append(
                         OlarmButton(
                             coordinator,

@@ -121,7 +121,7 @@ Zones are given a device class from the zone type configured on your panel — d
 
 The three User Panic buttons are created for every device. Each sends its own signal — panic, fire or medical — to your armed response company if the device is linked to one, and a push notification to the other users of the device. The result of a press is shown as a Home Assistant notification. A press raises a real panic, so take care when testing or automating these buttons.
 
-Olarm ONE IO buttons are created only for IOs set up as outputs that do not drive an area indicator or siren. A node must be connected and on external power to be controlled. Olarm ONE IOs set up as inputs become binary sensors instead.
+Olarm ONE IO buttons are created only for IOs set up as outputs that do not drive an area indicator or siren. An output set to pulse gets the Pulse button, and an output set to latch gets Latch On, Latch Off and Toggle. A node must be connected and on external power to be controlled. Olarm ONE IOs set up as inputs become binary sensors instead.
 
 Partial and custom arm profiles are buttons rather than alarm-panel modes because a single alarm control panel entity supports only one custom bypass action, while a panel may have up to four of each.
 
