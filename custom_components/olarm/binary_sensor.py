@@ -642,9 +642,13 @@ class OlarmBinarySensor(OlarmEntity, BinarySensorEntity):
         previous_state = self._attr_is_on
 
         # Update state using description value_fn
-        self._attr_is_on = self.entity_description.value_fn(
-            self.coordinator, self.sensor_index, self.link_id
-        )
+        try:
+            self._attr_is_on = self.entity_description.value_fn(
+                self.coordinator, self.sensor_index, self.link_id
+            )
+        except (IndexError, TypeError, AttributeError):
+            # The update no longer has this sensor, e.g. fewer fence zones than at setup
+            self._attr_is_on = None
 
         # Update sensor_state for zone sensors for extra attributes
         if self.entity_description.key in ("zone", "zone_bypass"):
