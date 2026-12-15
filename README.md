@@ -111,7 +111,7 @@ Zones are given a device class from the zone type configured on your panel — d
 | HUB IO Latch On / Latch Off / Toggle / Pulse | Drive an Olarm ONE HUB IO set up as an output |
 | IO Latch On / Latch Off / Toggle / Pulse *(node)* | Drive an output on an Olarm CONNECT or Olarm ENTRY linked to an Olarm ONE |
 
-Olarm ONE IO buttons are created only for IOs set up as outputs. An IO that drives an area indicator or siren cannot be controlled, and a node must be connected and on external power. The state of these IOs is not reported yet, so there are no matching binary sensors.
+Olarm ONE IO buttons are created only for IOs set up as outputs that do not drive an area indicator or siren. A node must be connected and on external power to be controlled. The state of these IOs is not reported yet, so there are no matching binary sensors.
 
 Partial and custom arm profiles are buttons rather than alarm-panel modes because a single alarm control panel entity supports only one custom bypass action, while a panel may have up to four of each.
 

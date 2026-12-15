@@ -669,8 +669,9 @@ def load_hub_io_buttons(
         return
 
     for io_index, io in enumerate(device_profile_io.get("io", [])):
-        # Only create buttons for IOs set up as outputs (MAX IOs have no direction)
-        if io.get("direction") == "CONTROL":
+        # Only create buttons for IOs set up as outputs (MAX IOs have no direction),
+        # an output linked to an area indicator or siren cannot be controlled
+        if io.get("direction") == "CONTROL" and not io.get("linked"):
             io_label = io.get("label", "")
             for key in (
                 "hub_io_latch_on",
@@ -705,8 +706,9 @@ def load_node_io_buttons(
         node_name = node_data.get("name") or node_data.get("type") or "Node"
 
         for io_index, io in enumerate(node_data.get("io", [])):
-            # Only create buttons for IOs set up as outputs
-            if io.get("direction") == "CONTROL":
+            # Only create buttons for IOs set up as outputs, an output linked to
+            # an area indicator or siren cannot be controlled
+            if io.get("direction") == "CONTROL" and not io.get("linked"):
                 io_label = io.get("label", "")
                 for key in (
                     "node_io_latch_on",
