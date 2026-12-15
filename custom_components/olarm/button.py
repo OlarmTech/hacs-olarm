@@ -275,6 +275,24 @@ BUTTON_DESCRIPTIONS: dict[str, OlarmButtonEntityDescription] = {
         name_fn=lambda index, label, link_name: "User Panic",
         unique_id_fn=lambda device_id, index, link_id: f"{device_id}.user_panic",
     ),
+    "user_panic_fire": OlarmButtonEntityDescription(
+        key="user_panic_fire",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "user_panic_fire", device_id
+        ),
+        name_fn=lambda index, label, link_name: "User Panic Fire",
+        unique_id_fn=lambda device_id, index, link_id: (f"{device_id}.user_panic_fire"),
+    ),
+    "user_panic_medical": OlarmButtonEntityDescription(
+        key="user_panic_medical",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "user_panic_medical", device_id
+        ),
+        name_fn=lambda index, label, link_name: "User Panic Medical",
+        unique_id_fn=lambda device_id, index, link_id: (
+            f"{device_id}.user_panic_medical"
+        ),
+    ),
     "area-part-arm-1": OlarmButtonEntityDescription(
         key="area_part_arm_1",
         press_fn=lambda coord, device_id, area_num, _link_id: coord.send_command(
@@ -734,7 +752,7 @@ def load_user_panic_button(
     config_entry: ConfigEntry,
     buttons: list[OlarmButton],
 ) -> None:
-    """Load user panic button."""
+    """Load user panic, fire panic and medical panic buttons."""
 
     device_id = config_entry.data["device_id"]
 
@@ -745,6 +763,24 @@ def load_user_panic_button(
             device_id,
             0,
             "User Panic",
+        )
+    )
+    buttons.append(
+        OlarmButton(
+            coordinator,
+            BUTTON_DESCRIPTIONS["user_panic_fire"],
+            device_id,
+            0,
+            "User Panic Fire",
+        )
+    )
+    buttons.append(
+        OlarmButton(
+            coordinator,
+            BUTTON_DESCRIPTIONS["user_panic_medical"],
+            device_id,
+            0,
+            "User Panic Medical",
         )
     )
 
@@ -888,7 +924,11 @@ class OlarmButton(OlarmEntity, ButtonEntity):
             self.coordinator, self.device_id, self.button_index + 1, self.link_id
         )
 
-        if self.entity_description.key == "user_panic" and result:
+        if (
+            self.entity_description.key
+            in ("user_panic", "user_panic_fire", "user_panic_medical")
+            and result
+        ):
             message = result.get("actionMsg", "Panic button failed")
             async_create(
                 self.hass,

@@ -105,6 +105,8 @@ Zones are given a device class from the zone type configured on your panel — d
 | PGM Open / Close / Pulse | Drive a PGM output |
 | Utility Key | Trigger a utility key mapped on the panel |
 | User Panic | Raise a panic signal |
+| User Panic Fire | Raise a fire panic signal |
+| User Panic Medical | Raise a medical panic signal |
 | Area Partial Arm 1–4 | Arm a partial-arm profile |
 | Area Custom Arm 1–4 | Arm a custom-arm profile |
 | Output Open / Close / Pulse *(LINK)* | Drive a LINK output |
