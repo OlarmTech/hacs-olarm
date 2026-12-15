@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
-from typing import Any, override
+from typing import override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -39,20 +39,6 @@ class OlarmBinarySensorEntityDescription(BinarySensorEntityDescription):
     value_fn: Callable[[OlarmDataUpdateCoordinator, int, str | None], bool]
     name_fn: Callable[[int, str], str]
     unique_id_fn: Callable[[str, int], str]
-
-
-def _item_at(collection: list[Any] | None, index: int) -> Any:
-    """Return ``collection[index]``, or ``None`` when the payload is shorter.
-
-    The entity index is fixed when the entity is created, but Olarm can report
-    fewer fence zones than it did at setup (observed drifting between three and
-    two sections on Nemtek energizers). Indexing such a list raised IndexError
-    inside the coordinator update callback, which left the sensor frozen at its
-    previous state instead of updating.
-    """
-    if isinstance(collection, list) and 0 <= index < len(collection):
-        return collection[index]
-    return None
 
 
 SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
@@ -157,8 +143,7 @@ SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
         value_fn=lambda coord, index, link_id: (
             coord.data is not None
             and coord.data.device_fence is not None
-            and (_item_at(coord.data.device_fence.get("zones"), index) or {}).get("off")
-            == 0
+            and coord.data.device_fence.get("zones", [])[index].get("off") == 0
         ),
         name_fn=lambda index, label: f"Fence Zone {index + 1:02} Energized - {label}",
         unique_id_fn=lambda device_id, index: f"{device_id}.fence_zone.off.{index}",
@@ -168,10 +153,7 @@ SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
         value_fn=lambda coord, index, link_id: (
             coord.data is not None
             and coord.data.device_fence is not None
-            and (_item_at(coord.data.device_fence.get("zones"), index) or {}).get(
-                "alarm"
-            )
-            == 1
+            and coord.data.device_fence.get("zones", [])[index].get("alarm") == 1
         ),
         name_fn=lambda index, label: f"Fence Zone {index + 1:02} Alarm - {label}",
         unique_id_fn=lambda device_id, index: f"{device_id}.fence_zone.alarm.{index}",
@@ -181,10 +163,7 @@ SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
         value_fn=lambda coord, index, link_id: (
             coord.data is not None
             and coord.data.device_fence is not None
-            and (_item_at(coord.data.device_fence.get("zones"), index) or {}).get(
-                "voltBad"
-            )
-            == 1
+            and coord.data.device_fence.get("zones", [])[index].get("voltBad") == 1
         ),
         name_fn=lambda index, label: f"Fence Zone {index + 1:02} Voltage Bad - {label}",
         unique_id_fn=lambda device_id, index: f"{device_id}.fence_zone.voltbad.{index}",
@@ -194,10 +173,7 @@ SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
         value_fn=lambda coord, index, link_id: (
             coord.data is not None
             and coord.data.device_fence is not None
-            and (_item_at(coord.data.device_fence.get("gates"), index) or {}).get(
-                "alarmOrOpen"
-            )
-            == 1
+            and coord.data.device_fence.get("gates", [])[index].get("alarmOrOpen") == 1
         ),
         name_fn=lambda index, label: (
             f"Fence Gate {index + 1:02} Alarm Or Open - {label}"
@@ -573,9 +549,13 @@ class OlarmBinarySensor(OlarmEntity, BinarySensorEntity):
         previous_state = self._attr_is_on
 
         # Update state using description value_fn
-        self._attr_is_on = self.entity_description.value_fn(
-            self.coordinator, self.sensor_index, self.link_id
-        )
+        try:
+            self._attr_is_on = self.entity_description.value_fn(
+                self.coordinator, self.sensor_index, self.link_id
+            )
+        except (IndexError, TypeError, AttributeError):
+            # The update no longer has this sensor, e.g. fewer fence zones than at setup
+            self._attr_is_on = None
 
         # Update sensor_state for zone sensors for extra attributes
         if self.entity_description.key in ("zone", "zone_bypass"):
