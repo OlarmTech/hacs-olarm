@@ -275,6 +275,22 @@ BUTTON_DESCRIPTIONS: dict[str, OlarmButtonEntityDescription] = {
         name_fn=lambda index, label, link_name: "User Panic",
         unique_id_fn=lambda device_id, index, link_id: f"{device_id}.user_panic",
     ),
+    "fence_on": OlarmButtonEntityDescription(
+        key="fence_on",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_fence_on", device_id
+        ),
+        name_fn=lambda index, label, link_name: "Fence On",
+        unique_id_fn=lambda device_id, index, link_id: f"{device_id}.fence_on",
+    ),
+    "fence_off": OlarmButtonEntityDescription(
+        key="fence_off",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_fence_off", device_id
+        ),
+        name_fn=lambda index, label, link_name: "Fence Off",
+        unique_id_fn=lambda device_id, index, link_id: f"{device_id}.fence_off",
+    ),
     "area-part-arm-1": OlarmButtonEntityDescription(
         key="area_part_arm_1",
         press_fn=lambda coord, device_id, area_num, _link_id: coord.send_command(
@@ -372,6 +388,7 @@ async def async_setup_entry(
     load_hub_io_buttons(coordinator, config_entry, buttons)
     load_node_io_buttons(coordinator, config_entry, buttons)
     load_user_panic_button(coordinator, config_entry, buttons)
+    load_fence_buttons(coordinator, config_entry, buttons)
     load_area_part_arm_buttons(coordinator, config_entry, buttons)
     load_area_custom_arm_buttons(coordinator, config_entry, buttons)
 
@@ -745,6 +762,38 @@ def load_user_panic_button(
             device_id,
             0,
             "User Panic",
+        )
+    )
+
+
+def load_fence_buttons(
+    coordinator: OlarmDataUpdateCoordinator,
+    config_entry: ConfigEntry,
+    buttons: list[OlarmButton],
+) -> None:
+    """Load fence on and off buttons for the whole energizer."""
+    # Only a device connected to an energizer reports fence zones
+    if not (coordinator.data.device_fence or {}).get("zones"):
+        return
+
+    device_id = config_entry.data["device_id"]
+
+    buttons.append(
+        OlarmButton(
+            coordinator,
+            BUTTON_DESCRIPTIONS["fence_on"],
+            device_id,
+            0,
+            "Fence On",
+        )
+    )
+    buttons.append(
+        OlarmButton(
+            coordinator,
+            BUTTON_DESCRIPTIONS["fence_off"],
+            device_id,
+            0,
+            "Fence Off",
         )
     )
 

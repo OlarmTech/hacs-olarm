@@ -4,7 +4,7 @@
 
 We maintain this integration ourselves and ship it through HACS. Connect an [Olarm](https://www.olarm.com/) communicator to your alarm panel and your areas, zones and outputs appear in Home Assistant as entities you can automate against.
 
-Your areas become alarm control panels you can arm and disarm. Zones, power and I/O become binary sensors. PGMs, utility keys, LINK outputs, MAX outputs and Olarm ONE IOs become buttons. Everything arrives over MQTT as it happens, so there is no polling interval. Sign-in is OAuth2.
+Your areas become alarm control panels you can arm and disarm. Zones, power and I/O become binary sensors. PGMs, utility keys, LINK outputs, MAX outputs, Olarm ONE IOs and electric fence on/off become buttons. Everything arrives over MQTT as it happens, so there is no polling interval. Sign-in is OAuth2.
 
 Panels: Paradox, DSC, IDS, Texecom, Honeywell Galaxy and Orisec — [full model list below](#supported-alarm-panels).
 
@@ -105,6 +105,7 @@ Zones are given a device class from the zone type configured on your panel — d
 | PGM Open / Close / Pulse | Drive a PGM output |
 | Utility Key | Trigger a utility key mapped on the panel |
 | User Panic | Raise a panic signal |
+| Fence On / Off | Switch a Nemtek electric fence energizer on or off |
 | Area Partial Arm 1–4 | Arm a partial-arm profile |
 | Area Custom Arm 1–4 | Arm a custom-arm profile |
 | Output Open / Close / Pulse *(LINK)* | Drive a LINK output |
@@ -114,6 +115,8 @@ Zones are given a device class from the zone type configured on your panel — d
 | IO Latch On / Latch Off / Toggle / Pulse *(node)* | Drive an output on an Olarm CONNECT or Olarm ENTRY linked to an Olarm ONE |
 
 Olarm ONE IO buttons are created only for IOs set up as outputs that do not drive an area indicator or siren. A node must be connected and on external power to be controlled. Olarm ONE IOs set up as inputs become binary sensors instead.
+
+Fence On and Fence Off switch the whole energizer and are created for Nemtek energizers only. The fence zone sensors show the result. Be careful with automations that switch the fence on: someone working on or near the fence could be injured if it is energised unexpectedly. Use fence control at your own risk. The same warning is shown when you add an energizer.
 
 Partial and custom arm profiles are buttons rather than alarm-panel modes because a single alarm control panel entity supports only one custom bypass action, while a panel may have up to four of each.
 

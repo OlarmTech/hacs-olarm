@@ -52,6 +52,7 @@ class OlarmOauth2FlowHandler(
     _devices: list[dict[str, Any]] | None = None
     _device_id: str | None = None
     _oauth_data: dict[str, Any] | None = None
+    _fence_warning_shown: bool = False
 
     @property
     @override
@@ -123,6 +124,16 @@ class OlarmOauth2FlowHandler(
             self._device_id = user_input["select_device"]
             _LOGGER.debug("Config: device selected (device_id=%s)", self._device_id)
 
+            # Warn before adding a device that can switch an electric fence
+            device = next(
+                (d for d in self._devices or [] if d["deviceId"] == self._device_id),
+                {},
+            )
+            if not self._fence_warning_shown and (device.get("deviceFence") or {}).get(
+                "zones"
+            ):
+                return await self.async_step_fence_warning()
+
             if self._oauth_data is None:
                 return self.async_abort(reason="oauth_data_missing")
 
@@ -159,6 +170,16 @@ class OlarmOauth2FlowHandler(
         )
 
         return self.async_show_form(step_id="device", data_schema=schema, errors=errors)
+
+    async def async_step_fence_warning(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Warn about fence on automations before adding an energizer."""
+        if user_input is None:
+            return self.async_show_form(step_id="fence_warning")
+
+        self._fence_warning_shown = True
+        return await self.async_step_device({"select_device": self._device_id})
 
     def _get_next_client_id_suffix(self) -> str:
         """Get next available client_id_suffix."""
