@@ -138,6 +138,29 @@ SENSOR_DESCRIPTIONS: dict[str, OlarmBinarySensorEntityDescription] = {
         name_fn=lambda index, label: f"MAX Output {index + 1:02} - {label}",
         unique_id_fn=lambda device_id, index: f"{device_id}.max.output.{index}",
     ),
+    "hub_io_input": OlarmBinarySensorEntityDescription(
+        key="hub_io_input",
+        value_fn=lambda coord, index, link_id: (
+            coord.data is not None
+            and coord.data.device_io is not None
+            and coord.data.device_io.get("io", [])[index : index + 1] == ["active"]
+        ),
+        name_fn=lambda index, label: f"HUB IO {index + 1:02} - {label}",
+        unique_id_fn=lambda device_id, index: f"{device_id}.hub_io.input.{index}",
+    ),
+    "node_io_input": OlarmBinarySensorEntityDescription(
+        key="node_io_input",
+        value_fn=lambda coord, index, node_id: (
+            coord.data is not None
+            and coord.data.device_nodes is not None
+            and coord.data.device_nodes.get(node_id, {}).get("io", [])[
+                index : index + 1
+            ]
+            == ["active"]
+        ),
+        name_fn=lambda index, label: f"IO {index + 1:02} - {label}",
+        unique_id_fn=lambda device_id, index: f"{device_id}.node_io.input.{index}",
+    ),
     "fence_zone_off": OlarmBinarySensorEntityDescription(
         key="fence_zone_off",
         value_fn=lambda coord, index, link_id: (
@@ -212,6 +235,8 @@ async def async_setup_entry(
     load_ac_power_sensor(coordinator, config_entry, sensors)
     load_link_sensors(coordinator, config_entry, sensors)
     load_max_sensors(coordinator, config_entry, sensors)
+    load_hub_io_sensors(coordinator, config_entry, sensors)
+    load_node_io_sensors(coordinator, config_entry, sensors)
     load_fence_sensors(coordinator, config_entry, sensors)
 
     _LOGGER.debug("BinarySensor: adding %d entities", len(sensors))
@@ -411,6 +436,64 @@ def load_max_sensors(
                 )
 
 
+def load_hub_io_sensors(
+    coordinator: OlarmDataUpdateCoordinator,
+    config_entry: ConfigEntry,
+    sensors: list[OlarmBinarySensor],
+) -> None:
+    """Load Olarm ONE HUB IOs set up as inputs."""
+    if (
+        coordinator.data.device_profile_io is None
+        or coordinator.data.device_profile_io.get("io") is None
+    ):
+        return
+
+    for io_index, io in enumerate(coordinator.data.device_profile_io.get("io", [])):
+        # Only create sensors for IOs set up as inputs (MAX IOs have no direction)
+        if io.get("direction") == "MONITOR":
+            sensors.append(
+                OlarmBinarySensor(
+                    coordinator,
+                    SENSOR_DESCRIPTIONS["hub_io_input"],
+                    config_entry.data["device_id"],
+                    io_index,
+                    "",
+                    io.get("label", ""),
+                    None,
+                )
+            )
+
+
+def load_node_io_sensors(
+    coordinator: OlarmDataUpdateCoordinator,
+    config_entry: ConfigEntry,
+    sensors: list[OlarmBinarySensor],
+) -> None:
+    """Load Olarm ONE node IOs set up as inputs."""
+    if not coordinator.data.device_profile_nodes:
+        return
+
+    for node_id, node_data in coordinator.data.device_profile_nodes.items():
+        node_name = node_data.get("name") or node_data.get("type") or "Node"
+
+        for io_index, io in enumerate(node_data.get("io", [])):
+            # Only create sensors for IOs set up as inputs
+            if io.get("direction") == "MONITOR":
+                sensors.append(
+                    OlarmBinarySensor(
+                        coordinator,
+                        SENSOR_DESCRIPTIONS["node_io_input"],
+                        config_entry.data["device_id"],
+                        io_index,
+                        "",
+                        io.get("label", ""),
+                        None,
+                        node_id,
+                        node_name,
+                    )
+                )
+
+
 def load_fence_sensors(
     coordinator: OlarmDataUpdateCoordinator,
     config_entry: ConfigEntry,
@@ -504,11 +587,17 @@ class OlarmBinarySensor(OlarmEntity, BinarySensorEntity):
             }
 
         # For link/max sensors, override the name to include link_name
-        if self.entity_description.key in ("link_input", "link_output", "relay_output"):
+        if self.entity_description.key in (
+            "link_input",
+            "link_output",
+            "relay_output",
+            "node_io_input",
+        ):
             self._attr_name = f"{link_name} {self.entity_description.name_fn(sensor_index, sensor_label)}"
         elif self.entity_description.key in (
             "max_input",
             "max_output",
+            "hub_io_input",
             "fence_zone_off",
             "fence_zone_alarm",
             "fence_zone_voltbad",
@@ -521,6 +610,10 @@ class OlarmBinarySensor(OlarmEntity, BinarySensorEntity):
         self._attr_unique_id = self.entity_description.unique_id_fn(
             device_id, sensor_index
         )
+
+        # node IOs repeat per node, so the node id is part of the unique id
+        if self.entity_description.key == "node_io_input":
+            self._attr_unique_id = f"{device_id}_{link_id}.node_io.input.{sensor_index}"
 
         if sensor_class in CLASS_MAP:
             self._attr_device_class = CLASS_MAP[sensor_class]

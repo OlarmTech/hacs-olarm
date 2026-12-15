@@ -1,7 +1,7 @@
 """Support for Olarm buttons.
 
 Buttons are used to control PGMs, zones (bypass/unbypass), utility keys,
-LINK outputs/relays, and MAX outputs.
+LINK outputs/relays, MAX outputs, and Olarm ONE HUB and node IOs.
 """
 
 from __future__ import annotations
@@ -185,6 +185,88 @@ BUTTON_DESCRIPTIONS: dict[str, OlarmButtonEntityDescription] = {
             f"{device_id}.max_output_pulse.{index}"
         ),
     ),
+    "hub_io_latch_on": OlarmButtonEntityDescription(
+        key="hub_io_latch_on",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_hub_io_latch_on", device_id, index, link_id
+        ),
+        name_fn=lambda index, label, _: f"HUB IO {index + 1:02} Latch On - {label}",
+        unique_id_fn=lambda device_id, index, _: f"{device_id}.hub_io_latch_on.{index}",
+    ),
+    "hub_io_latch_off": OlarmButtonEntityDescription(
+        key="hub_io_latch_off",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_hub_io_latch_off", device_id, index, link_id
+        ),
+        name_fn=lambda index, label, _: f"HUB IO {index + 1:02} Latch Off - {label}",
+        unique_id_fn=lambda device_id, index, _: (
+            f"{device_id}.hub_io_latch_off.{index}"
+        ),
+    ),
+    "hub_io_toggle": OlarmButtonEntityDescription(
+        key="hub_io_toggle",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_hub_io_toggle", device_id, index, link_id
+        ),
+        name_fn=lambda index, label, _: f"HUB IO {index + 1:02} Toggle - {label}",
+        unique_id_fn=lambda device_id, index, _: f"{device_id}.hub_io_toggle.{index}",
+    ),
+    "hub_io_pulse": OlarmButtonEntityDescription(
+        key="hub_io_pulse",
+        press_fn=lambda coord, device_id, index, link_id: coord.send_command(
+            "device_hub_io_pulse", device_id, index, link_id
+        ),
+        name_fn=lambda index, label, _: f"HUB IO {index + 1:02} Pulse - {label}",
+        unique_id_fn=lambda device_id, index, _: f"{device_id}.hub_io_pulse.{index}",
+    ),
+    "node_io_latch_on": OlarmButtonEntityDescription(
+        key="node_io_latch_on",
+        press_fn=lambda coord, device_id, index, node_id: coord.send_command(
+            "device_node_io_latch_on", device_id, index, node_id
+        ),
+        name_fn=lambda index, label, node_name: (
+            f"{node_name} IO {index + 1:02} Latch On - {label}"
+        ),
+        unique_id_fn=lambda device_id, index, node_id: (
+            f"{device_id}_{node_id}.node_io_latch_on.{index}"
+        ),
+    ),
+    "node_io_latch_off": OlarmButtonEntityDescription(
+        key="node_io_latch_off",
+        press_fn=lambda coord, device_id, index, node_id: coord.send_command(
+            "device_node_io_latch_off", device_id, index, node_id
+        ),
+        name_fn=lambda index, label, node_name: (
+            f"{node_name} IO {index + 1:02} Latch Off - {label}"
+        ),
+        unique_id_fn=lambda device_id, index, node_id: (
+            f"{device_id}_{node_id}.node_io_latch_off.{index}"
+        ),
+    ),
+    "node_io_toggle": OlarmButtonEntityDescription(
+        key="node_io_toggle",
+        press_fn=lambda coord, device_id, index, node_id: coord.send_command(
+            "device_node_io_toggle", device_id, index, node_id
+        ),
+        name_fn=lambda index, label, node_name: (
+            f"{node_name} IO {index + 1:02} Toggle - {label}"
+        ),
+        unique_id_fn=lambda device_id, index, node_id: (
+            f"{device_id}_{node_id}.node_io_toggle.{index}"
+        ),
+    ),
+    "node_io_pulse": OlarmButtonEntityDescription(
+        key="node_io_pulse",
+        press_fn=lambda coord, device_id, index, node_id: coord.send_command(
+            "device_node_io_pulse", device_id, index, node_id
+        ),
+        name_fn=lambda index, label, node_name: (
+            f"{node_name} IO {index + 1:02} Pulse - {label}"
+        ),
+        unique_id_fn=lambda device_id, index, node_id: (
+            f"{device_id}_{node_id}.node_io_pulse.{index}"
+        ),
+    ),
     "user_panic": OlarmButtonEntityDescription(
         key="user_panic",
         press_fn=lambda coord, device_id, index, link_id: coord.send_command(
@@ -287,6 +369,8 @@ async def async_setup_entry(
     load_link_output_buttons(coordinator, config_entry, buttons)
     load_link_relay_buttons(coordinator, config_entry, buttons)
     load_max_output_buttons(coordinator, config_entry, buttons)
+    load_hub_io_buttons(coordinator, config_entry, buttons)
+    load_node_io_buttons(coordinator, config_entry, buttons)
     load_user_panic_button(coordinator, config_entry, buttons)
     load_area_part_arm_buttons(coordinator, config_entry, buttons)
     load_area_custom_arm_buttons(coordinator, config_entry, buttons)
@@ -570,6 +654,79 @@ def load_max_output_buttons(
                         io_label,
                     )
                 )
+
+
+def load_hub_io_buttons(
+    coordinator: OlarmDataUpdateCoordinator,
+    config_entry: ConfigEntry,
+    buttons: list[OlarmButton],
+) -> None:
+    """Load Olarm ONE HUB IO buttons."""
+    device_id = config_entry.data["device_id"]
+    device_profile_io = coordinator.data.device_profile_io
+
+    if not device_profile_io or not device_profile_io.get("io"):
+        return
+
+    for io_index, io in enumerate(device_profile_io.get("io", [])):
+        # Only create buttons for IOs set up as outputs (MAX IOs have no direction),
+        # an output linked to an area indicator or siren cannot be controlled
+        if io.get("direction") == "CONTROL" and not io.get("linked"):
+            io_label = io.get("label", "")
+            for key in (
+                "hub_io_latch_on",
+                "hub_io_latch_off",
+                "hub_io_toggle",
+                "hub_io_pulse",
+            ):
+                buttons.append(
+                    OlarmButton(
+                        coordinator,
+                        BUTTON_DESCRIPTIONS[key],
+                        device_id,
+                        io_index,
+                        io_label,
+                    )
+                )
+
+
+def load_node_io_buttons(
+    coordinator: OlarmDataUpdateCoordinator,
+    config_entry: ConfigEntry,
+    buttons: list[OlarmButton],
+) -> None:
+    """Load Olarm ONE node (Olarm CONNECT / Olarm ENTRY) IO buttons."""
+    device_id = config_entry.data["device_id"]
+    device_profile_nodes = coordinator.data.device_profile_nodes
+
+    if not device_profile_nodes:
+        return
+
+    for node_id, node_data in device_profile_nodes.items():
+        node_name = node_data.get("name") or node_data.get("type") or "Node"
+
+        for io_index, io in enumerate(node_data.get("io", [])):
+            # Only create buttons for IOs set up as outputs, an output linked to
+            # an area indicator or siren cannot be controlled
+            if io.get("direction") == "CONTROL" and not io.get("linked"):
+                io_label = io.get("label", "")
+                for key in (
+                    "node_io_latch_on",
+                    "node_io_latch_off",
+                    "node_io_toggle",
+                    "node_io_pulse",
+                ):
+                    buttons.append(
+                        OlarmButton(
+                            coordinator,
+                            BUTTON_DESCRIPTIONS[key],
+                            device_id,
+                            io_index,
+                            io_label,
+                            node_id,
+                            node_name,
+                        )
+                    )
 
 
 def load_user_panic_button(
